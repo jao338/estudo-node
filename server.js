@@ -1,5 +1,6 @@
 import { fastify } from 'fastify';
-import { DatabaseMemory } from './database-memory.js';
+import { DatabaseMemory } from './database/database-memory.js';
+import pool from './database/database-scripts.js';
 
 const server = fastify();
 
@@ -10,6 +11,14 @@ server.get('/videos', (request) => {
     const { title } = request.query;
 
     return database.list(title)
+})
+
+
+server.get('/teste', async (request) => {
+
+    const res = await pool.query('SELECT NOW()');
+
+    return (res.rows);
 })
 
 server.get('/videos/:uuid', (request) => {
