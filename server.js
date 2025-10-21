@@ -1,56 +1,66 @@
+import 'dotenv/config';
 import { fastify } from 'fastify';
-import { DatabaseMemory } from './database/database-memory.js';
 import pool from './database/database-scripts.js';
 
 const server = fastify();
 
-const database = new DatabaseMemory();
+//  Index
+server.get('/videos', async (request) => {
+  const { title = '', description = '', duration = '' } = request.query;
 
-server.get('/videos', (request) => {
+  const res = await pool.query(
+    `SELECT * FROM videos 
+     WHERE title ILIKE $1 
+     AND description ILIKE $2 
+     AND duration::text ILIKE $3
+     ORDER BY id ASC`,
+    [`%${title}%`, `%${description}%`, `%${duration}%`]
+  );
 
-    const { title } = request.query;
-
-    return database.list(title)
-})
+  return res.rows;
+});
 
 
-server.get('/teste', async (request) => {
+//  Show
+server.get('/videos/:id', async (request) => {
+    const { id } = request.params;
 
-    const res = await pool.query('SELECT NOW()');
+    const res = await pool.query(`SELECT * FROM videos WHERE id = ${id}`);
 
     return (res.rows);
-})
+});
 
-server.get('/videos/:uuid', (request) => {
-    const { uuid } = request.params;
-
-    return database.show(uuid)
-})
-
+//  Create
 server.post('/videos', (request, response) => {
 
-    const video = database.create(request.body)
+    const { title, description, duration } = request.body;
 
-    return response.status(201).send(video);
-})
+    pool.query
+        ('INSERT INTO videos (title, description, duration) VALUES ($1, $2, $3) RETURNING *',
+        [title, description, duration])
+            .then(res => {
+                return response.status(201).send(res.rows[0]);
+            });
+});
 
-server.put('/videos/:uuid', (request, response) => {
+//  Update
+server.put('/videos/:id', (request, response) => {
+    const body = request.body;
 
-    const { uuid } = request.params;
-
-    database.update(uuid, request.body)
-
-    return response.status(204).send();
-})
-
-server.delete('/videos/:uuid', (request, response) => {
-
-    const { uuid } = request.params;
-
-    database.delete(uuid)
+    pool.query
+        ('UPDATE videos SET title = $1, description = $2, duration = $3 WHERE id = $4 RETURNING *',
+        [body.title, body.description, body.duration, request.params.id]);
 
     return response.status(204).send();
-})
+});
+
+//  Delete
+server.delete('/videos/:id', (request, response) => {
+
+    pool.query('DELETE FROM videos WHERE id = $1', [request.params.id]);
+
+    return response.status(204).send();
+});
 
 server.listen({
     port: 3333,
